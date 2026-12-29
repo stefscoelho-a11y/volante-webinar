@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 
 // So os Auloes Rosto Firme (Clarissa Inaoka) vao pro painel do VK Metrics;
 // webinarios de outros experts ficam de fora de proposito.
-const PREFIXO_SLUG = "web-clarissa-rosto-firme";
+export const PREFIXO_SLUG = "web-clarissa-rosto-firme";
 // Depois disso a aula para de ser reenviada: a presenca guarda uma linha por
 // visitante, entao a aula da semana seguinte sobrescreve quem voltou.
 const DIAS_ATUALIZAVEIS = 6;
