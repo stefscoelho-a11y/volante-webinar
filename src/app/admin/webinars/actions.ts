@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { exigirAdmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import {
@@ -172,6 +173,8 @@ function parseWebinarFormData(formData: FormData) {
 }
 
 export async function createWebinar(formData: FormData) {
+  await exigirAdmin();
+
   const data = parseWebinarFormData(formData);
   // A criacao ainda inclui a etapa "Oferta" no proprio wizard (o webinario
   // ainda nao tem id pra ter canais nessa hora) - so na edicao ela vira a
@@ -225,6 +228,8 @@ export async function createWebinar(formData: FormData) {
 // A oferta (nome, preco, CTA...) nao e tocada aqui: a edicao dela agora vive
 // em /admin/webinars/[id]/oferta, junto dos canais de oferta.
 export async function updateWebinar(id: string, formData: FormData) {
+  await exigirAdmin();
+
   const data = parseWebinarFormData(formData);
 
   await prisma.webinar.update({
@@ -278,6 +283,8 @@ async function gerarSlugUnico(base: string, sufixo: string, tentarBase = false):
 
 /** Copia todas as configuracoes, o roteiro do chat e a transcricao (nao copia cadastros). */
 export async function duplicateWebinar(id: string) {
+  await exigirAdmin();
+
   const original = await prisma.webinar.findUnique({
     where: { id },
     include: { chatMessages: true, transcricao: true },
@@ -297,6 +304,8 @@ export async function duplicateWebinar(id: string) {
 
 /** Apaga o webinar e, em cascata, roteiro do chat, transcricao e cadastros. */
 export async function deleteWebinar(id: string) {
+  await exigirAdmin();
+
   // deleteMany em vez de delete: um segundo clique nao estoura erro
   await prisma.webinar.deleteMany({ where: { id } });
   revalidatePath("/admin/webinars");
@@ -307,6 +316,8 @@ export type EstadoImportacao = { erro: string } | null;
 
 /** Cria um webinar novo (inativo) a partir de um JSON exportado. */
 export async function importarWebinar(_estado: EstadoImportacao, formData: FormData): Promise<EstadoImportacao> {
+  await exigirAdmin();
+
   const arquivo = formData.get("arquivo");
   if (!(arquivo instanceof File) || arquivo.size === 0) {
     return { erro: "Escolha um arquivo .json exportado do Volante." };

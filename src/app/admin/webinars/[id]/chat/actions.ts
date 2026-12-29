@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { exigirAdmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { detectarFormato, formatarTempo, lerSegmentos, parseLegenda } from "@/lib/legendas";
 import { parseTipoMensagem, type MensagemChatImportada } from "@/lib/chatMensagens";
@@ -15,6 +16,8 @@ type ChatScriptItem = {
 };
 
 export async function saveChatScript(webinarId: string, formData: FormData) {
+  await exigirAdmin();
+
   const raw = String(formData.get("mensagens") ?? "[]");
 
   let items: ChatScriptItem[];
@@ -59,6 +62,8 @@ const DENSIDADES_VALIDAS: DensidadeChat[] = ["baixa", "media", "alta"];
 export type ResultadoTranscricao = { ok: true } | { ok: false; erro: string };
 
 export async function salvarTranscricao(webinarId: string, formData: FormData): Promise<ResultadoTranscricao> {
+  await exigirAdmin();
+
   const arquivo = formData.get("arquivo");
   if (!(arquivo instanceof File) || arquivo.size === 0) {
     return { ok: false, erro: "Selecione um arquivo .srt ou .vtt." };
@@ -89,6 +94,8 @@ export async function salvarTranscricao(webinarId: string, formData: FormData): 
 }
 
 export async function removerTranscricao(webinarId: string) {
+  await exigirAdmin();
+
   await prisma.transcricao.deleteMany({ where: { webinarId } });
   revalidatePath(`/admin/webinars/${webinarId}/chat`);
 }
@@ -99,6 +106,8 @@ export async function gerarRoteiroComIA(
   webinarId: string,
   opcoes: { densidade: DensidadeChat; instrucoes: string },
 ): Promise<ResultadoGeracaoRoteiro> {
+  await exigirAdmin();
+
   const webinar = await prisma.webinar.findUnique({ where: { id: webinarId }, include: { transcricao: true } });
   if (!webinar) return { ok: false, erro: "Webinário não encontrado." };
 
@@ -131,6 +140,8 @@ export async function gerarRoteiroComIA(
 }
 
 export async function aplicarPitchDetectado(webinarId: string, segundos: number) {
+  await exigirAdmin();
+
   await prisma.webinar.update({
     where: { id: webinarId },
     data: { pitchTimestampSeconds: Math.max(0, Math.floor(Number(segundos) || 0)) },
@@ -151,6 +162,8 @@ export type ResultadoImportacaoPlanilha =
 
 /** Le a planilha e devolve as mensagens pro editor - nao grava nada (o admin revisa e salva). */
 export async function importarPlanilhaChat(webinarId: string, formData: FormData): Promise<ResultadoImportacaoPlanilha> {
+  await exigirAdmin();
+
   const arquivo = formData.get("arquivo");
   if (!(arquivo instanceof File) || arquivo.size === 0) {
     return { ok: false, erro: "Selecione uma planilha .xlsx ou .csv." };

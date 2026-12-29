@@ -36,7 +36,11 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           className="mb-3 w-full rounded border border-gray-300 bg-gray-100 px-3 py-2 text-sm outline-none focus:border-orange-500"
         />
 
-        {erro && <p className="mb-3 text-sm text-red-600">Email ou senha incorretos.</p>}
+        {erro && (
+          <p className="mb-3 text-sm text-red-600">
+            {erro === "limite" ? "Muitas tentativas. Espere 15 minutos e tente de novo." : "Email ou senha incorretos."}
+          </p>
+        )}
 
         <button
           type="submit"

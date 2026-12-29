@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { exigirAdmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 
 function lerTexto(formData: FormData, nome: string): string | null {
@@ -10,6 +11,8 @@ function lerTexto(formData: FormData, nome: string): string | null {
 }
 
 export async function salvarAgente(id: string, formData: FormData) {
+  await exigirAdmin();
+
   const agenteIaAtivo = formData.get("agenteIaAtivo") === "on";
 
   await prisma.webinar.update({

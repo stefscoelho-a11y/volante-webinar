@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { getSessao } from "@/lib/adminAuth";
 import { buscarCanalConectado, salvarConexao, trocarCodigoPorTokens } from "@/lib/youtubeAnalytics";
 
 export const dynamic = "force-dynamic";
 
 /** Destino do redirect da Google apos o admin autorizar (ou recusar) o acesso. */
 export async function GET(request: NextRequest) {
+  if (!(await getSessao())) return NextResponse.redirect(new URL("/admin/login", request.url));
+
   const search = request.nextUrl.searchParams;
   const erroGoogle = search.get("error");
   const code = search.get("code");

@@ -25,6 +25,7 @@ import {
   MAX_TEXTO_MENSAGEM,
   type MensagemAgente,
 } from "@/lib/agenteSuporte";
+import { chaveDoIp, dentroDoLimite } from "@/lib/limiteUso";
 
 // Evita flood: no maximo um comentario a cada 2 segundos por participante
 const INTERVALO_MINIMO_COMENTARIO_MS = 2000;
@@ -124,6 +125,21 @@ export async function enviarComentario(
   return { ok: true, comentario: { ...comentario, tipo: "participante", criadoEm: comentario.criadoEm.toISOString() } };
 }
 
+// Cada resposta do agente custa dinheiro. O limite por IP e folgado porque
+// muita gente no 4G divide o mesmo IP; o do webinar e o teto de gasto.
+const MAX_AGENTE_POR_IP = 60;
+const JANELA_AGENTE_IP_SEGUNDOS = 10 * 60;
+const MAX_AGENTE_POR_WEBINAR = 1500;
+const JANELA_AGENTE_WEBINAR_SEGUNDOS = 60 * 60;
+
+async function agenteDentroDoLimite(webinarId: string): Promise<boolean> {
+  // IP primeiro: quem ja estourou o proprio limite nao consome o do webinar
+  return (
+    (await dentroDoLimite(await chaveDoIp("agente"), MAX_AGENTE_POR_IP, JANELA_AGENTE_IP_SEGUNDOS)) &&
+    (await dentroDoLimite(`agente-webinar:${webinarId}`, MAX_AGENTE_POR_WEBINAR, JANELA_AGENTE_WEBINAR_SEGUNDOS))
+  );
+}
+
 export type ResultadoAgenteSuporte = { ok: true; resposta: string } | { ok: false; erro: string };
 
 function sanitizarHistorico(historico: MensagemAgente[]): MensagemAgente[] {
@@ -172,6 +188,9 @@ export async function perguntarAoAgenteSuporte(
   if (!contexto) return { ok: false, erro: "O suporte por IA não está disponível para este webinário." };
 
   try {
+    if (!(await agenteDentroDoLimite(webinarId))) {
+      return { ok: false, erro: "Muitas mensagens agora. Tente de novo em alguns minutos." };
+    }
     const resposta = await responderVisitante(
       contexto.tituloWebinar,
       contexto.oferta,
@@ -193,6 +212,9 @@ export async function pedirAbordagemPitch(webinarId: string, canalSlug: string |
   if (!contexto) return { ok: false, erro: "O suporte por IA não está disponível para este webinário." };
 
   try {
+    if (!(await agenteDentroDoLimite(webinarId))) {
+      return { ok: false, erro: "Muitas mensagens agora. Tente de novo em alguns minutos." };
+    }
     const resposta = await gerarAbordagemPitch(contexto.tituloWebinar, contexto.oferta, contexto.config);
     return { ok: true, resposta };
   } catch (erro) {

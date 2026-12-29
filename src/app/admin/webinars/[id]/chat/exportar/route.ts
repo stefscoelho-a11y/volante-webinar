@@ -1,3 +1,4 @@
+import { getSessao } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { gerarPlanilhaChat } from "@/lib/chatPlanilha";
 
@@ -5,6 +6,8 @@ export const dynamic = "force-dynamic";
 
 /** Baixa o roteiro salvo do chat em .xlsx, no modelo do HotWebinar (protegido pelo login via proxy). */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await getSessao())) return new Response("Não autorizado.", { status: 401 });
+
   const { id } = await params;
   const webinar = await prisma.webinar.findUnique({
     where: { id },

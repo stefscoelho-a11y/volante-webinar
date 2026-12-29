@@ -1,3 +1,4 @@
+import { createHash, createHmac, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import type { Membro } from "@/generated/prisma/client";
@@ -5,7 +6,7 @@ import type { Membro } from "@/generated/prisma/client";
 /**
  * Sessao do painel admin: a conta admin principal (senha em ADMIN_PASSWORD)
  * ou um membro da equipe (login proprio, email + senha). O cookie guarda
- * "admin:<senha>" ou "membro:<sessionToken>" - o proxy (src/proxy.ts) faz a
+ * "admin:<expiracao>.<assinatura>" ou "membro:<sessionToken>" - o proxy (src/proxy.ts) faz a
  * mesma checagem pra proteger as rotas /admin/*.
  *
  * A constante do nome do cookie mora aqui (nao em src/proxy.ts) pra evitar
@@ -19,8 +20,45 @@ export type Sessao = { tipo: "admin" } | { tipo: "membro"; membro: Membro };
 const PREFIXO_ADMIN = "admin:";
 const PREFIXO_MEMBRO = "membro:";
 
+export const DURACAO_SESSAO_SEGUNDOS = 60 * 60 * 24 * 7;
+
+function iguais(a: string, b: string): boolean {
+  const resumo = (valor: string) => createHash("sha256").update(valor).digest();
+  return timingSafeEqual(resumo(a), resumo(b));
+}
+
+export function senhaDeAdminCorreta(senha: string): boolean {
+  const esperada = process.env.ADMIN_PASSWORD;
+  return Boolean(esperada) && iguais(senha, esperada!);
+}
+
+// A chave sai da propria ADMIN_PASSWORD: trocar a senha derruba na hora as
+// sessoes abertas. scrypt (lento de proposito) dificulta descobrir a senha a
+// partir de um cookie vazado; por isso o resultado fica em memoria.
+let chaveEmCache: { senha: string; chave: Buffer } | null = null;
+
+function assinar(expiraEm: string): string | null {
+  const senha = process.env.ADMIN_PASSWORD;
+  if (!senha) return null;
+  if (chaveEmCache?.senha !== senha) {
+    chaveEmCache = { senha, chave: scryptSync(senha, "volante-webinar:sessao-admin", 32) };
+  }
+  return createHmac("sha256", chaveEmCache.chave).update(`admin:${expiraEm}`).digest("hex");
+}
+
+/** Sessao assinada e com validade - a senha nunca vai pro navegador. */
 export function cookieDeAdmin(): string {
-  return `${PREFIXO_ADMIN}${process.env.ADMIN_PASSWORD}`;
+  const expiraEm = String(Date.now() + DURACAO_SESSAO_SEGUNDOS * 1000);
+  const assinatura = assinar(expiraEm);
+  if (!assinatura) throw new Error("ADMIN_PASSWORD não configurada.");
+  return `${PREFIXO_ADMIN}${expiraEm}.${assinatura}`;
+}
+
+function cookieDeAdminValido(valor: string): boolean {
+  const partes = /^(\d{1,15})\.([0-9a-f]{64})$/.exec(valor);
+  if (!partes || Number(partes[1]) <= Date.now()) return false;
+  const esperada = assinar(partes[1]);
+  return esperada !== null && iguais(partes[2], esperada);
 }
 
 export function cookieDeMembro(membro: Membro): string {
@@ -32,8 +70,7 @@ export async function lerSessao(valorCookie: string | undefined): Promise<Sessao
   if (!valorCookie) return null;
 
   if (valorCookie.startsWith(PREFIXO_ADMIN)) {
-    const senha = valorCookie.slice(PREFIXO_ADMIN.length);
-    return senha && senha === process.env.ADMIN_PASSWORD ? { tipo: "admin" } : null;
+    return cookieDeAdminValido(valorCookie.slice(PREFIXO_ADMIN.length)) ? { tipo: "admin" } : null;
   }
 
   if (valorCookie.startsWith(PREFIXO_MEMBRO)) {

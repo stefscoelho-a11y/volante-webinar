@@ -2,11 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { exigirAdmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { parseOfertaCampos } from "@/lib/ofertaForm";
 import { slugificarCanal } from "@/lib/canaisOferta";
 
 export async function salvarOferta(id: string, formData: FormData) {
+  await exigirAdmin();
+
   const oferta = parseOfertaCampos(formData);
 
   await prisma.webinar.update({ where: { id }, data: oferta });
@@ -65,6 +68,8 @@ function lerNomeESlug(formData: FormData): { nome: string; slug: string } {
 }
 
 export async function criarCanal(webinarId: string, formData: FormData) {
+  await exigirAdmin();
+
   const { nome, slug } = lerNomeESlug(formData);
 
   const existente = await prisma.canalOferta.findUnique({ where: { webinarId_slug: { webinarId, slug } } });
@@ -77,6 +82,8 @@ export async function criarCanal(webinarId: string, formData: FormData) {
 }
 
 export async function atualizarCanal(webinarId: string, canalId: string, formData: FormData) {
+  await exigirAdmin();
+
   const { nome, slug } = lerNomeESlug(formData);
 
   const conflito = await prisma.canalOferta.findFirst({ where: { webinarId, slug, NOT: { id: canalId } } });
@@ -92,6 +99,8 @@ export async function atualizarCanal(webinarId: string, canalId: string, formDat
 }
 
 export async function excluirCanal(webinarId: string, canalId: string) {
+  await exigirAdmin();
+
   await prisma.canalOferta.delete({ where: { id: canalId } });
   revalidatePath(`/admin/webinars/${webinarId}/oferta`);
   redirect(`/admin/webinars/${webinarId}/oferta`);

@@ -314,3 +314,14 @@ model IntegracaoYoutube {
 
   @@map("integracao_youtube")
 }
+
+// Contador de uso por janela de tempo (tentativas de login, perguntas ao
+// agente de IA) - ver src/lib/limiteUso.ts.
+model LimiteUso {
+  chave    String   @id
+  inicio   DateTime
+  contagem Int
+
+  @@index([inicio])
+  @@map("limites_uso")
+}

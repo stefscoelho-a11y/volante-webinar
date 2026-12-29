@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { exigirAdmin } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { parseDatetimeLocalBrasilia } from "@/lib/scheduling";
 
@@ -23,6 +24,8 @@ function lerDataHora(formData: FormData, nome: string): Date | null {
 }
 
 export async function salvarConfigLinks(id: string, formData: FormData) {
+  await exigirAdmin();
+
   const replayLiberarEm = lerDataHora(formData, "replayLiberarEm");
   const replayExpirarEm = lerDataHora(formData, "replayExpirarEm");
   if (replayLiberarEm && replayExpirarEm && replayExpirarEm.getTime() <= replayLiberarEm.getTime()) {
@@ -48,6 +51,8 @@ export async function salvarConfigLinks(id: string, formData: FormData) {
 
 /** Troca o token da sala teste - o link anterior para de funcionar. */
 export async function regenerarTokenSalaTeste(id: string) {
+  await exigirAdmin();
+
   await prisma.webinar.update({ where: { id }, data: { tokenSalaTeste: randomUUID() } });
   revalidatePath(`/admin/webinars/${id}/links`);
   redirect(`/admin/webinars/${id}/links`);

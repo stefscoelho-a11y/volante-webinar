@@ -1,3 +1,4 @@
+import { getSessao } from "@/lib/adminAuth";
 import { prisma } from "@/lib/prisma";
 import { exportarJson, pacoteDoWebinar } from "@/lib/webinarConfig";
 
@@ -5,6 +6,8 @@ export const dynamic = "force-dynamic";
 
 /** Baixa as configuracoes do webinar em JSON (protegido pelo login do admin via proxy). */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!(await getSessao())) return new Response("Não autorizado.", { status: 401 });
+
   const { id } = await params;
   const webinar = await prisma.webinar.findUnique({
     where: { id },
